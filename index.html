@@ -370,6 +370,12 @@ body.redim,body.redim *{cursor:col-resize!important;user-select:none!important}
 /* Taula: notes centrades, files alternes, capçaleres netes */
 td input.g,td select.g{text-align:center;text-align-last:center}
 td input.lliure{text-align:left;text-align-last:left}
+/* Lliure · vista «Text complet»: la fila creix segons el text */
+td textarea.g{display:block;width:100%;min-width:0;border:0;background:transparent;font:inherit;color:inherit;padding:7px 8px;min-height:34px;line-height:1.35;resize:none;overflow:hidden;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+td textarea.g:focus{outline:2px solid var(--tar);outline-offset:-2px;background:#fff}
+td textarea.g:disabled{opacity:1;color:inherit;-webkit-text-fill-color:currentColor}
+td.anh textarea.g{background:#fff9b0!important}
+table.compact td textarea.g{padding:5px 3px;min-height:30px}
 #tw tbody tr:nth-child(even)>td{background:#f6f6f6}
 #tw tbody tr.sepc>td{background:#f4f1ec!important}#tw tbody tr.sepc.sepg>td{background:color-mix(in srgb,var(--gc,#B0BEC5) 30%,#fff)!important;border-left-color:var(--gc,#B0BEC5)}
 .vF,td.vF input.g,td.vF select.g{color:#c00000!important;font-weight:800!important}
@@ -762,6 +768,7 @@ td.etq.etq-multi .etqw{flex-wrap:wrap;white-space:normal}
     </optgroup></select></div>
   <div class="fl"><label class="lb">Amplada</label><select id="cAmp"><option value="estreta">estreta</option><option value="normal">normal</option><option value="ampla">ampla</option><option value="plegada">plegada</option></select>
     <label style="margin-left:12px"><input type="checkbox" id="cOcu"> Amaga la columna</label><label style="margin-left:12px" title="Les cel·les no es poden canviar fins que la desbloquegis"><input type="checkbox" id="cBloq"> Bloqueja</label></div>
+  <div class="fl" id="cLliF"><label class="lb">Com es veu</label><select id="cLliV"><option value="una">Una línia (el text llarg es talla)</option><option value="tot">Text complet (la fila s'amplia)</option></select></div>
   <div class="fl" id="cMaxF"><label class="lb">Nota màxima</label><input type="number" id="cMax" class="mini" min="1" step="1" value="10"></div>
   <div id="cClasseF">
     <div class="fl" style="align-items:flex-start"><label class="lb">Classes</label><div style="flex:1"><textarea id="cClasses" rows="4" placeholder="Una per línia, amb el nom sencer: 4t A, 2n Batx B…" style="width:100%;font:inherit"></textarea>
@@ -1645,12 +1652,15 @@ function cella(sub,c,st,cls='',sty=''){const v=getG(sub,c.id,st.id),a=`data-c="$
   case 'etiq':{const es=etqDe(c,v),vis=c.vista||'comp',n=c.nombre&&es.length?`<b class="etqn">${es.length}</b>`:'',mx=vis==='comp'&&es.length>2;
     return `<td ${a} class="${cls} etq etq-${vis}${anC}${c.bloq?' bloq':''}" style="${sty}"${anT} tabindex="0" title="${esc(es.map(o=>o.t).join(', '))}"><div class="etqw">${n}${(mx?es.slice(0,2):es).map(o=>etqChip(o)).join('')||'<span class="buida">·</span>'}${mx?`<span class="etqm">+${es.length-2}</span>`:''}</div>${anI}</td>`}
   case 'url':return td('url',urlHtml(v,RO()),1);
-  case 'lliure':return td('',`<input class="g lliure" ${a} ${dis} value="${esc(v??'')}"${v?` title="${esc(v)}"`:''}>`);
+  case 'lliure':return td('',c.vista==='tot'?`<textarea class="g lliure" rows="1" ${a} ${dis}>\n${esc(v??'')}</textarea>`:`<input class="g lliure" ${a} ${dis} value="${esc(v??'')}"${v?` title="${esc(v)}"`:''}>`);
   case 'inc':return td('inc',incHtml(v),1);
   }}
 /* La taula ocupa tota l'alçada fins a baix de la pantalla; el quadre de notes queda a sota, fora de la vista */
 function ajustaTaula(){const tw=$('#tw');if(!tw||tab!=='llibreta'||document.body.classList.contains('mob'))return;const top=tw.getBoundingClientRect().top+scrollY;tw.style.maxHeight=Math.max(260,innerHeight-top-8)+'px'}
-addEventListener('resize',ajustaTaula);
+function autoAltura(el){el.style.height='auto';el.style.height=el.scrollHeight+'px'}
+function autoAlturaTot(){$$('#tw textarea.lliure').forEach(autoAltura)}
+document.addEventListener('input',e=>{if(e.target.matches?.('textarea.lliure'))autoAltura(e.target)});
+addEventListener('resize',()=>{ajustaTaula();autoAlturaTot()});
 /* ----- Amplada de la columna Nom: arrossegar o doble clic per ajustar-la al nom més llarg ----- */
 function ajustaNom(sub){const td=$('#tw td.fx.nomc');const st=td?getComputedStyle(td):null,cx=document.createElement('canvas').getContext('2d');cx.font=st?`${st.fontWeight} ${st.fontSize} ${st.fontFamily}`:'700 15px system-ui';
   const w=Math.max(cx.measureText('Nom').width,...sub.students.map(x=>cx.measureText(x.nom||'').width));return Math.min(420,Math.max(50,Math.ceil(w+24)))}
@@ -1816,7 +1826,7 @@ function rLlibreta(){const sub=cur();if(!sub)return senseLlibretes();
       gs.map(g=>g.folded?totalCat(sub,g.cat,sts):g.cols.map(c=>totalCella(sub,c,sts)).join('')).join('')+`</tr></tfoot>`}
   h+=`</table></div>`;
   h+=`<div class="peu"><textarea data-info="${sub.id}" ${sub.archived?'disabled':''} aria-label="Notes de la llibreta">${esc(sub.info||'')}</textarea></div>`;
-  m.innerHTML=h;const tw=$('#tw');ajustaTaula();tw.scrollLeft=sx;tw.scrollTop=sy;lligaBarra(sub);const ta=$('.peu textarea');if(ta){const fit=()=>{ta.style.height='auto';ta.style.height=Math.max(70,ta.scrollHeight+2)+'px'};fit();ta.addEventListener('input',fit)}}
+  m.innerHTML=h;const tw=$('#tw');ajustaTaula();autoAlturaTot();tw.scrollLeft=sx;tw.scrollTop=sy;lligaBarra(sub);const ta=$('.peu textarea');if(ta){const fit=()=>{ta.style.height='auto';ta.style.height=Math.max(70,ta.scrollHeight+2)+'px'};fit();ta.addEventListener('input',fit)}}
 function plegCella(sub,cat,st){const r=catResult(sub,cat,st);return `<td class="plegc ${r?'l'+r.lvl:''}" data-plegc="${cat.id}" data-s="${st.id}">${esc(catTxt(sub,r))}</td>`}
 function amplada(sub,c){const a=c.amp||'normal';if(a==='plegada')return 20;if(a==='ampla')return c.type==='lliure'?240:170;if(a==='estreta')return 50;return sub.compacte?54:(c.type==='lliure'?190:110)}
 function lligaBarra(sub){const on=(id,ev,f)=>{const e=$(id);if(e)e[ev]=f};
@@ -2936,7 +2946,7 @@ $('#main').addEventListener('change',e=>{const el=e.target;if(!el.classList.cont
   if(c.type==='classe'){const st=sub.students.find(x=>x.id===stId),n=canviaClasse(sub,st,r.val);save('canviar classe');rLlibreta();if(alumneLl(st))toast(`Classe canviada als Llistats del curs${n>1?` i a ${n} llibretes`:''}.`);return}
   setG(sub,c.id,stId,r.val);
   if(el.tagName==='INPUT'&&typeof r.val==='string'&&c.type!=='lliure'){const vis=r.val==='NAV'?NAVT:r.val;if(el.value!==vis)el.value=vis}
-  if(el.tagName==='INPUT')el.defaultValue=el.value;
+  if(el.tagName==='INPUT'||el.tagName==='TEXTAREA')el.defaultValue=el.value;
   if(c.type==='opc'||c.type==='grup'){refrescaCella(sub,c,stId);actualitzaFila(stId);if(c.type==='grup'&&(sub.mostra||'').includes(c.id))rLlibreta();return}
   const tdc=el.closest('td');if(tdc&&['num','ord','ass','final'].includes(c.type)){tdc.classList.remove('vF','vFJ','vNAV','l1','l2','l3','l4');const k=classeCella(sub,c,r.val);if(k)tdc.classList.add(k)}
   actualitzaFila(stId);
@@ -2944,21 +2954,21 @@ $('#main').addEventListener('change',e=>{const el=e.target;if(!el.classList.cont
 /* Moure's per la taula amb el teclat, com a l'Excel */
 const focusDe=td=>td?(td.querySelector('.g:not([disabled])')||(td.tabIndex>=0?td:null)):null;
 $('#main').addEventListener('keydown',e=>{if(tab!=='llibreta'||e.ctrlKey||e.metaKey||e.altKey)return;
-  const el=e.target,td=el.closest?.('#tw tbody td');if(!td)return;const k=e.key;
+  const el=e.target,td=el.closest?.('#tw tbody td');if(!td)return;const k=e.key,ta=el.tagName==='TEXTAREA';if(ta&&k==='Enter'&&e.shiftKey)return;
   if(el===td&&(k==='Enter'||k===' ')&&(td.classList.contains('clk')||td.classList.contains('inc')||td.classList.contains('url'))){e.preventDefault();(td.querySelector('button')||td).click();return}
   let dr=0,dc=0;
-  if(k==='Enter')dr=e.shiftKey?-1:1;else if(k==='ArrowDown')dr=1;else if(k==='ArrowUp')dr=-1;
-  else if(k==='ArrowRight'){if(el.tagName==='INPUT'&&!(el.selectionStart===el.value.length&&el.selectionEnd===el.value.length))return;dc=1}
-  else if(k==='ArrowLeft'){if(el.tagName==='INPUT'&&!(el.selectionStart===0&&el.selectionEnd===0))return;dc=-1}
+  if(k==='Enter')dr=e.shiftKey?-1:1;else if(k==='ArrowDown'){if(ta&&!(el.selectionStart===el.value.length&&el.selectionEnd===el.value.length))return;dr=1}else if(k==='ArrowUp'){if(ta&&!(el.selectionStart===0&&el.selectionEnd===0))return;dr=-1}
+  else if(k==='ArrowRight'){if((el.tagName==='INPUT'||ta)&&!(el.selectionStart===el.value.length&&el.selectionEnd===el.value.length))return;dc=1}
+  else if(k==='ArrowLeft'){if((el.tagName==='INPUT'||ta)&&!(el.selectionStart===0&&el.selectionEnd===0))return;dc=-1}
   else return;
   e.preventDefault();const tr=td.parentElement,ci=td.cellIndex;let t=null;
   if(dr){let r=tr;do{r=dr>0?r.nextElementSibling:r.previousElementSibling}while(r&&!r.dataset.s);if(r)t=focusDe(r.cells[ci])}
   else{let c=ci+dc;while(c>=0&&c<tr.cells.length&&!(t=focusDe(tr.cells[c])))c+=dc}
-  if(!t){if(el.tagName==='INPUT'){el.blur();el.focus();el.select?.()}return}el.blur?.();t.focus();if(t.tagName==='INPUT')t.select()});
+  if(!t){if(el.tagName==='INPUT'||ta){el.blur();el.focus();el.select?.()}return}el.blur?.();t.focus();if(t.tagName==='INPUT'||t.tagName==='TEXTAREA')t.select()});
 
 /* Enganxar des de l'Excel: s'omple cap avall i cap a la dreta des de la casella activa */
 document.addEventListener('paste',async e=>{const el=document.activeElement;if(!el?.classList?.contains('g')||RO()||tab!=='llibreta')return;
-  const txt=(e.clipboardData||window.clipboardData).getData('text/plain');if(!/[\t\n]/.test(txt.replace(/\r?\n$/,'')))return;
+  const txt=(e.clipboardData||window.clipboardData).getData('text/plain');if(el.tagName==='TEXTAREA'&&!/\t/.test(txt))return;if(!/[\t\n]/.test(txt.replace(/\r?\n$/,'')))return;
   e.preventDefault();const sub=cur();
   const rows=txt.replace(/\r/g,'').replace(/\n$/,'').split('\n').map(r=>r.split('\t'));
   const td0=el.closest('td'),tr0=td0.parentElement;
@@ -3037,7 +3047,7 @@ function obreCol(id){const sub=cur();colEd=id?sub.columns.find(c=>c.id===id):nul
   $('#cIcones').value=(colEd?.icons||['😀','😐','😟']).join(' ');
   $('#cCompta').checked=colEd?(EVAL.includes(colEd.type)?!colEd.noCompta:!!colEd.compta):true;mapaV={...(colEd?.vals||{})};mapaN={...(colEd?.nvals||{})};$('#cValMode').value=colEd?.valMode==='num'?'num':'ass';
   grEd=colEd?.type==='grup'?colEd.opcions.map(o=>({...o})):[1,2,3,4,5,6].map(i=>({id:uid(),t:'G'+i}));pintaGr();
-  $('#cEtqV').value=colEd?.vista||'comp';$('#cEtqN').checked=!!colEd?.nombre;
+  $('#cEtqV').value=colEd?.vista||'comp';$('#cLliV').value=colEd?.type==='lliure'&&colEd.vista==='tot'?'tot':'una';$('#cEtqN').checked=!!colEd?.nombre;
   opcEd=(colEd?.type==='etiq'?colEd.opcions:colEd?.type==='opc'?colEd.opcions:[{t:'Lliurat',col:OPCOL[1]},{t:'Tard',col:OPCOL[2]},{t:'No lliurat',col:OPCOL[3]}]).map(o=>({id:o.id||uid(),t:o.t,col:o.col||''}));pintaOpc();
   $('#cTipusIc').hidden=!(colEd?.type==='icones');
   const fe=fontsExt(sub);$('#cSrc').innerHTML=fe.length?fe.map(x=>`<option value="${x.s.id}">${x.s.icon||''} ${esc(x.s.name)}${x.s.archived?' (arxivada)':''} · ${x.n} alumnes</option>`).join(''):'<option value="">Cap llibreta enllaçada (duplica\'n una primer)</option>';
@@ -3051,6 +3061,7 @@ function obreCol(id){const sub=cur();colEd=id?sub.columns.find(c=>c.id===id):nul
 function tipusUI(inici){const t=$('#cTipus').value;
   $('#cMaxF').style.display=t==='num'?'flex':'none';$('#cSumF').style.display=t==='suma'?'block':'none';if(t==='suma')pintaSuma();$('#cClasseF').style.display=t==='classe'?'block':'none';
   $('#cIconesF').style.display=t==='icones'?'block':'none';if(t==='etiq'&&!colEd&&opcEd.some(o=>o.t==='Lliurat')){opcEd=[{id:uid(),t:'',col:''}];pintaOpc()}if(t==='opc'&&!colEd&&!opcEd.some(o=>o.t.trim())){opcEd=[{t:'Lliurat',col:OPCOL[1]},{t:'Tard',col:OPCOL[2]},{t:'No lliurat',col:OPCOL[3]}].map(o=>({...o,id:uid()}));pintaOpc()}
+  $('#cLliF').style.display=t==='lliure'?'flex':'none';
   $('#cOpcF').style.display=t==='opc'||t==='etiq'?'block':'none';$('#cEtqF').style.display=t==='etiq'?'block':'none';$('#cOpcAf').disabled=t==='etiq'?opcEd.length>=24:opcEd.length>=6;$('#cOpcInf').textContent=t==='etiq'?'Fins a 24. Ex.: Mates · Català · Anglès · FQ':'De 2 a 6. Ex.: Lliurat · Tard · No lliurat';$('#cOpcPre').style.display=t==='etiq'?'none':'';$('#cGrupF').style.display=t==='grup'?'block':'none';$('#cExtF').style.display=t==='ext'?'block':'none';
   const agr=AGRUP.includes(t)||t==='dits',pond=['icones','check','dits','opc'].includes(t);
   $('#cCatF').style.display=EVAL.includes(t)||agr?'flex':'none';
@@ -3173,6 +3184,7 @@ $('#cOk').onclick=async()=>{const sub=cur();let type=$('#cTipus').value;const na
     o.op=$('#cSumOp').value;if(o.op==='suma')delete o.op;
     o.tot=o.op?0:num($('#cSumTot').value);o.a=num($('#cSumA').value);if(!o.tot)delete o.tot;if(!o.a)delete o.a;o.max=sumaSobre(sub,{...o})||10}
   if(type==='ext'){if(!$('#cSrc').value)return toast('No hi ha cap llibreta enllaçada. Primer duplica una llibreta.');o.src=$('#cSrc').value;o.item=$('#cItem').value}
+  if(type==='lliure')o.vista=$('#cLliV').value==='tot'?'tot':'una';
   o.amp=$('#cAmp').value;o.oculta=$('#cOcu').checked;if($('#cBloq').checked)o.bloq=true;else delete o.bloq;o.color=colColor;const fr=$('#cFr').value.trim();if(fr)o.franja=fr;else delete o.franja;if(o.amp==='plegada'&&colEd&&colEd.amp!=='plegada')o.ampAnt=colEd.amp||'normal';
   /* si una columna surt d'una categoria, es queda al costat d'on era */
   if(colEd&&colEd.cat&&!o.cat&&sub.categories.some(k=>k.id===colEd.cat)){sincBlocs(sub);const i=sub.blocs.findIndex(x=>x.t==='cat'&&x.id===colEd.cat);sub.blocs.splice(i+1,0,{t:'col',id:colEd.id})}
