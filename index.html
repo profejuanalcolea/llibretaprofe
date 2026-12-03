@@ -463,6 +463,7 @@ details.bcfg{border-top:1px solid var(--linia);padding:4px 0}
 .vbt{font-weight:700;margin-bottom:6px}
 .vrow{display:flex;justify-content:space-between;gap:20px;padding:4px 0;border-bottom:1px dashed #e3e3e3;align-items:center}
 .vrn{color:#333}
+.vrow.vtxt{flex-direction:column;align-items:flex-start;gap:3px}.vrow.vtxt .vrn{font-weight:600;font-size:13px;color:#555}.vrow.vtxt>span:last-child{white-space:pre-wrap;width:100%;line-height:1.4}
 .vchip{display:inline-block;min-width:34px;text-align:center;border-radius:6px;padding:2px 8px;font-weight:700;background:#eee}
 .cortina{position:fixed;top:var(--hh,54px);left:0;right:0;bottom:0;background:#111;color:#fff;z-index:45;display:flex;align-items:center;justify-content:center;text-align:center;font-size:30px;cursor:pointer}
 .cortina[hidden]{display:none}
@@ -1589,7 +1590,7 @@ async function comprovaCursNou(){const k=cursKey();if(!state)return;if(!state.cu
     d.close();if(ids.length){const a=actives();if(a.length&&!a.some(x=>x.id===state.cur))state.cur=a[0].id;save('arxivar el curs anterior');render();toast(ids.length+' llibreta(es) arxivada(es) a «Curs '+prev+'».');divEnArxivar(ids.map(id=>state.subjects.find(z=>z.id===id)).filter(Boolean))}};
   $('#cuCanc').onclick=()=>d.close()}
 function render(){if(!state)return;aplicaColors();aplicaNom();{const s0=cur();if(s0?.cls&&!s0.cls.link&&mode==='drive'&&G.token&&!enllacDemanat.has(s0.id)){enllacDemanat.add(s0.id);enllacCls(s0)}}$('#cursLbl').textContent='Curs '+cursCurt(cursKey());if(!cursComprovat){cursComprovat=true;setTimeout(comprovaCursNou,700)}
-  const esLl=cur()?.tipus==='llista';$('#tabs [data-t=resum]').hidden=esLl;if(esLl&&tab==='resum')tab=tabPrincipal='llibreta';
+  const esLl=cur()?.tipus==='llista';const bRes=$('#tabs [data-t=resum]');bRes.hidden=false;bRes.textContent=esLl?'Resum':'Avaluació';
   renderSel();document.body.classList.toggle('mob',esMobil());if(!esMobil())setTimeout(mirarShare,0);document.body.classList.toggle('bpleg',barraPlegada()&&!esMobil());if(esMobil()){tancaPanell();VA.on=false;rMobil();estat();return}$$('#tabs button,.tabic').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));if(tab!=='resum'){tancaPanell();VA.on=false}
   if(tab==='alumnes'){tab='config';alObert=true}
   $('#mbBar')?.remove();({llibreta:rLlibreta,resum:rResum,config:rConfig,eines:rEines,arxiu:rArxiu,bloc:rBloc})[tab]();estat();btnHist();pintaSortides()}
@@ -1851,7 +1852,7 @@ function actualitzaFila(stId){const sub=cur(),tr=document.querySelector(`tr[data
 const VA={on:false,idx:0,mode:'resum',obs:false,cortina:false};
 function colFinal(sub){const f=sub.columns.filter(c=>c.type==='final');return f.find(c=>c.id===sub.aval?.final)||f[0]||null}
 function nivellAlumne(sub,st){const fc=colFinal(sub),v=fc?getG(sub,fc.id,st.id):undefined;if(v!==undefined&&v!=='')return lvlFinal(v,sub.settings);const f=finalDe(sub,st);return f?f.lvl:0}
-function rResum(){const sub=cur();if(!sub)return senseLlibretes();if(VA.on)return rVistaAlumne(sub);
+function rResum(){const sub=cur();if(!sub)return senseLlibretes();if(sub.tipus==='llista'||VA.on)return rVistaAlumne(sub);
   const ro=RO(),finals=sub.columns.filter(c=>c.type==='final'),fc=colFinal(sub),pleg=!!sub.aval.comPleg;
   const barra=`<div class="cbr1"><button class="btn" id="aVA">👤 Vista alumne</button>
     ${finals.length>1?`<label>Nota final <select id="aFin">${finals.map(c=>`<option value="${c.id}" ${c===fc?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`:''}
@@ -2044,21 +2045,21 @@ function fitxaHtml(sub,st,mode,obs,priv){const f=finalDe(sub,st),fc=colFinal(sub
     h+=`<div class="varesum">${sub.categories.map(c=>{const r=catResult(sub,c,st);return `<div class="vacat" style="border-top:5px solid ${c.color}"><div class="vct">${sigHtml(c)} ${esc(c.name)}${pctC(c)}</div><div class="vcv ${r?'l'+r.lvl:''}">${esc(catTxt(sub,r))}</div></div>`}).join('')}
       <div class="vacat"><div class="vct">Càlcul ponderat</div><div class="vcv ${f?'l'+f.lvl:''}">${esc(calcTxt(sub,f))}</div></div>
       ${fc?`<div class="vacat fin"><div class="vct">${esc(fc.name)}</div><div class="vcv ${vf!==undefined?'l'+lvlFinal(vf,sub.settings):''}">${vf!==undefined?esc(String(vf).replace('.',',')):'—'}</div></div>`:''}</div>`}
-  else{h+=grups(sub,true).map(g=>{const cols=g.cols.filter(c=>c.type!=='classe'&&(obs||!['lliure','url'].includes(c.type)));if(!cols.length)return '';
+  else{h+=grups(sub,true).map(g=>{const cols=g.cols.filter(c=>c.type!=='classe'&&(obs||!['lliure','url'].includes(c.type))&&(sub.tipus!=='llista'||![undefined,'',null].includes(getG(sub,c.id,st.id))||(priv&&sub.anot?.[c.id+'|'+st.id]?.t)));if(!cols.length)return '';
       const col=g.cat?g.cat.color:(g.solt.color||'#D9D9D9');
       return `<div class="vabloc" style="border-left:5px solid ${col}">${g.cat?`<div class="vbt">${sigHtml(g.cat)} ${esc(g.cat.name)}${sub.tipus==='llista'?'':pctC(g.cat)}${(()=>{if(sub.tipus==='llista')return '';const r=catResult(sub,g.cat,st);return r?` <span class="vchip l${r.lvl}">${esc(catTxt(sub,r))}</span>`:''})()}</div>`:''}
-        ${cols.map(c=>{const an=priv&&sub.anot?.[c.id+'|'+st.id];return `<div class="vrow ${an?.h?'anh':''}"><span class="vrn">${esc(c.name)}${g.cat&&sub.tipus!=='llista'&&(EVAL.includes(c.type)||['icones','check','opc'].includes(c.type))&&!compta(c)?' <span class="vnc" title="No entra al càlcul de la nota">⊘ no entra al càlcul</span>':''}</span><span>${valorVista(sub,c,st)}</span></div>${an?.t?`<div class="vran">💬 ${esc(an.t)}</div>`:''}`}).join('')}</div>`}).join('')}
+        ${cols.map(c=>{const an=priv&&sub.anot?.[c.id+'|'+st.id];return `<div class="vrow ${an?.h?'anh':''} ${c.type==='lliure'?'vtxt':''}"><span class="vrn">${esc(c.name)}${g.cat&&sub.tipus!=='llista'&&(EVAL.includes(c.type)||['icones','check','opc'].includes(c.type))&&!compta(c)?' <span class="vnc" title="No entra al càlcul de la nota">⊘ no entra al càlcul</span>':''}</span><span>${valorVista(sub,c,st)}</span></div>${an?.t?`<div class="vran">💬 ${esc(an.t)}</div>`:''}`}).join('')}</div>`}).join('')||(sub.tipus==='llista'&&!sub.comentaris?.[st.id]?'<p class="aj">Cap anotació per a aquest alumne.</p>':'')}
   if(obs&&sub.comentaris[st.id])h+=`<div class="vabloc" style="border-left:5px solid #999"><div class="vbt">💬 Comentari</div><div style="white-space:pre-wrap">${esc(sub.comentaris[st.id])}</div></div>`;
   return h+'</div>'}
-function rVistaAlumne(sub){const sts=alumnesAval(sub);if(!sts.length){VA.on=false;return rResum()}
+function rVistaAlumne(sub){const sts=alumnesAval(sub),esLl=sub.tipus==='llista';if(!sts.length){if(esLl){$('#main').innerHTML='<div class="buit">Aquesta llista encara no té alumnes.</div>';return}VA.on=false;return rResum()}
   VA.idx=Math.max(0,Math.min(sts.length-1,VA.idx));const st=sts[VA.idx],f=finalDe(sub,st),fc=colFinal(sub),vf=fc?getG(sub,fc.id,st.id):undefined,cl=classeDe(sub,st);
-  let h=`<div class="vabar"><button class="btn sec" id="vaSurt">← Torna a Avaluació</button><span class="sep"></span>
+  let h=`<div class="vabar">${esLl?'':'<button class="btn sec" id="vaSurt">← Torna a Avaluació</button><span class="sep"></span>'}
     <button class="btn sec" data-va="-1" ${VA.idx===0?'disabled':''} title="Anterior (↑)">▲</button><b>${VA.idx+1} / ${sts.length}</b><button class="btn sec" data-va="1" ${VA.idx===sts.length-1?'disabled':''} title="Següent (↓)">▼</button>
     <input id="vaCerca" list="vaList" placeholder="Cerca un alumne…" autocomplete="off" style="width:200px"><datalist id="vaList">${sts.map(x=>`<option value="${esc(nomComplet(x))}">`).join('')}</datalist>
-    <span class="sep"></span><select id="vaMode"><option value="resum" ${VA.mode==='resum'?'selected':''}>Resum d'avaluació</option><option value="detall" ${VA.mode==='detall'?'selected':''}>Detall de la llibreta</option></select>
-    <label><input type="checkbox" id="vaObs" ${VA.obs?'checked':''}> Mostra observacions i comentari</label>
+    ${esLl?'':'<span class="sep"></span>'}<select id="vaMode" ${esLl?'style="display:none"':''}><option value="resum" ${VA.mode==='resum'?'selected':''}>Resum d'avaluació</option><option value="detall" ${VA.mode==='detall'?'selected':''}>Detall de la llibreta</option></select>
+    <label ${esLl?'style="display:none"':''}><input type="checkbox" id="vaObs" ${VA.obs?'checked':''}> Mostra observacions i comentari</label>
     <button class="btn" id="vaCort" title="Tapa la pantalla (tecla B)">🙈 Cortina</button></div>
-`+fitxaHtml(sub,st,VA.mode,VA.obs);
+`+fitxaHtml(sub,st,esLl?'detall':VA.mode,esLl||VA.obs,esLl);
   h+=`<div class="cortina" id="vaCortina" ${VA.cortina?'':'hidden'}><div>🙈<br>Pantalla tapada<br><small>Prem <b>B</b> o clica per continuar</small></div></div>`;
   $('#main').innerHTML=h;
   const on=(id,ev,fn)=>{const e=$(id);if(e)e[ev]=fn};
@@ -2066,9 +2067,9 @@ function rVistaAlumne(sub){const sts=alumnesAval(sub);if(!sts.length){VA.on=fals
   on('#vaObs','onchange',e=>{VA.obs=e.target.checked;rVistaAlumne(sub)});on('#vaCort','onclick',()=>{VA.cortina=true;$('#vaCortina').hidden=false});
   on('#vaCortina','onclick',()=>{VA.cortina=false;$('#vaCortina').hidden=true});
   on('#vaCerca','onchange',e=>{const q=norm(e.target.value),i=sts.findIndex(x=>norm(nomComplet(x))===q)??-1;const j=i>=0?i:sts.findIndex(x=>norm(nomComplet(x)).includes(q));if(j>=0){VA.idx=j;rVistaAlumne(sub)}})}
-document.addEventListener('keydown',e=>{if(!state||tab!=='resum'||!VA.on||document.querySelector('dialog[open]'))return;
+document.addEventListener('keydown',e=>{if(!state||tab!=='resum'||(!VA.on&&cur()?.tipus!=='llista')||document.querySelector('dialog[open]'))return;
   const inp=['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
-  if(e.key==='Escape'){if(VA.cortina){VA.cortina=false;$('#vaCortina').hidden=true}else{VA.on=false;rResum()}e.preventDefault();return}
+  if(e.key==='Escape'){if(VA.cortina){VA.cortina=false;$('#vaCortina').hidden=true}else if(cur()?.tipus!=='llista'){VA.on=false;rResum()}e.preventDefault();return}
   if(inp)return;
   if(e.key==='ArrowDown'||e.key==='PageDown'){e.preventDefault();mouVA(1)}else if(e.key==='ArrowUp'||e.key==='PageUp'){e.preventDefault();mouVA(-1)}
   else if(e.key.toLowerCase()==='b'){e.preventDefault();VA.cortina=!VA.cortina;$('#vaCortina').hidden=!VA.cortina}});
