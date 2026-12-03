@@ -464,6 +464,9 @@ details.bcfg{border-top:1px solid var(--linia);padding:4px 0}
 .vrow{display:flex;justify-content:space-between;gap:20px;padding:4px 0;border-bottom:1px dashed #e3e3e3;align-items:center}
 .vrn{color:#333}
 .vrow.vtxt{flex-direction:column;align-items:flex-start;gap:3px}.vrow.vtxt .vrn{font-weight:600;font-size:13px;color:#555}.vrow.vtxt>span:last-child{white-space:pre-wrap;width:100%;line-height:1.4}
+textarea.vedit{display:block;width:100%;box-sizing:border-box;min-height:36px;padding:7px 9px;border:1px solid var(--linia);border-radius:6px;background:#fff;font:inherit;line-height:1.4;color:inherit;resize:none;overflow:hidden}
+textarea.vedit:focus{outline:2px solid var(--tar);outline-offset:-1px}
+.vlock{color:#888;margin-left:4px}
 .vchip{display:inline-block;min-width:34px;text-align:center;border-radius:6px;padding:2px 8px;font-weight:700;background:#eee}
 .cortina{position:fixed;top:var(--hh,54px);left:0;right:0;bottom:0;background:#111;color:#fff;z-index:45;display:flex;align-items:center;justify-content:center;text-align:center;font-size:30px;cursor:pointer}
 .cortina[hidden]{display:none}
@@ -956,6 +959,8 @@ const grSh=(c,o)=>GRSH[(c.opcions||[]).indexOf(o)]||'';
 const grTxt=(c,o)=>o?(c.type==='grup'?grSh(c,o)+' '+o.t:o.t):'';
 /* 2.4.2 · columnes bloquejades: candau de línia, d'un sol color */
 const CANDAU='<svg class="cand" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.3 7V5a2.7 2.7 0 0 1 5.4 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const ICV=p=>`<svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-3px">${p}</svg>`;
+const ICV_EDIT=ICV('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),ICV_EYEOFF=ICV('<path d="M3 3l18 18"/><path d="M10.6 5.2A9.7 9.7 0 0 1 12 5c5 0 8.5 4 9.5 7a11 11 0 0 1-2.6 3.9M6.2 6.6A11 11 0 0 0 2.5 12c1 3 4.5 7 9.5 7 1.5 0 2.8-.4 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),ICV_CHAT=ICV('<path d="M4 5h16v11H9l-5 4z"/>');
 const candau=c=>c.bloq?`<span class="candw" title="Columna bloquejada">${CANDAU}</span>`:'';
 const TIPUS={num:'Numèrica',ord:'Escala ordinal',ass:'Assoliments',ext:"D'una altra llibreta",suma:'Calculada',etiq:'Etiquetes',final:'Nota final',check:'Check',icones:'Icones',opc:'Opcions',grup:'Grups',inc:'Incidències',classe:'Classe',url:'URL',lliure:'Lliure'};
 const METODE={mean:'mitjana',median:'mediana',mode:'moda',sumf:'suma fins a un màxim',sump:'percentatge de punts'};
@@ -1849,7 +1854,7 @@ function actualitzaFila(stId){const sub=cur(),tr=document.querySelector(`tr[data
   tr.querySelectorAll('td.plegc').forEach(td=>{const cat=sub.categories.find(k=>k.id===td.dataset.plegc);if(cat)td.outerHTML=plegCella(sub,cat,st)})}
 
 /* ======================= Avaluació ======================= */
-const VA={on:false,idx:0,mode:'resum',obs:false,cortina:false};
+const VA={on:false,idx:0,mode:'resum',obs:false,cortina:false,edit:false};
 function colFinal(sub){const f=sub.columns.filter(c=>c.type==='final');return f.find(c=>c.id===sub.aval?.final)||f[0]||null}
 function nivellAlumne(sub,st){const fc=colFinal(sub),v=fc?getG(sub,fc.id,st.id):undefined;if(v!==undefined&&v!=='')return lvlFinal(v,sub.settings);const f=finalDe(sub,st);return f?f.lvl:0}
 function rResum(){const sub=cur();if(!sub)return senseLlibretes();if(sub.tipus==='llista'||VA.on)return rVistaAlumne(sub);
@@ -2039,31 +2044,31 @@ function valorVista(sub,c,st){const v=getG(sub,c.id,st.id);
     case 'final':return `<span class="vchip l${lvlFinal(v,sub.settings)}"><b>${esc(String(v).replace('.',','))}</b></span>`;
     case 'check':return checkHtml(v);case 'icones':return `<span style="font-size:20px">${esc(v)}</span>`;case 'inc':return incHtml(v);
     case 'url':return `<a class="lnk" href="${esc(v)}" target="_blank" rel="noopener noreferrer">URL ↗</a>`;case 'lliure':return esc(v);default:return esc(valorText(c,v))}}
-function fitxaHtml(sub,st,mode,obs,priv){const f=finalDe(sub,st),fc=colFinal(sub),vf=fc?getG(sub,fc.id,st.id):undefined,cl=classeDe(sub,st);
+function fitxaHtml(sub,st,mode,obs,priv,ed){const f=finalDe(sub,st),fc=colFinal(sub),vf=fc?getG(sub,fc.id,st.id):undefined,cl=classeDe(sub,st);
   let h=`<div class="vacard"><h2 class="vanom">${esc(st.cognoms?st.cognoms+', ':'')}${esc(st.nom)}</h2><div class="capsub">${esc(sub.name)}${cl?' · '+esc(cl):''}</div>`;
   if(mode==='resum'){
     h+=`<div class="varesum">${sub.categories.map(c=>{const r=catResult(sub,c,st);return `<div class="vacat" style="border-top:5px solid ${c.color}"><div class="vct">${sigHtml(c)} ${esc(c.name)}${pctC(c)}</div><div class="vcv ${r?'l'+r.lvl:''}">${esc(catTxt(sub,r))}</div></div>`}).join('')}
       <div class="vacat"><div class="vct">Càlcul ponderat</div><div class="vcv ${f?'l'+f.lvl:''}">${esc(calcTxt(sub,f))}</div></div>
       ${fc?`<div class="vacat fin"><div class="vct">${esc(fc.name)}</div><div class="vcv ${vf!==undefined?'l'+lvlFinal(vf,sub.settings):''}">${vf!==undefined?esc(String(vf).replace('.',',')):'—'}</div></div>`:''}</div>`}
-  else{h+=grups(sub,true).map(g=>{const cols=g.cols.filter(c=>c.type!=='classe'&&(obs||!['lliure','url'].includes(c.type))&&(sub.tipus!=='llista'||![undefined,'',null].includes(getG(sub,c.id,st.id))||(priv&&sub.anot?.[c.id+'|'+st.id]?.t)));if(!cols.length)return '';
+  else{h+=grups(sub,true).map(g=>{const cols=g.cols.filter(c=>c.type!=='classe'&&(obs||!['lliure','url'].includes(c.type))&&(sub.tipus!=='llista'||![undefined,'',null].includes(getG(sub,c.id,st.id))||(priv&&sub.anot?.[c.id+'|'+st.id]?.t)||(ed&&c.type==='lliure'&&!c.bloq)));if(!cols.length)return '';
       const col=g.cat?g.cat.color:(g.solt.color||'#D9D9D9');
       return `<div class="vabloc" style="border-left:5px solid ${col}">${g.cat?`<div class="vbt">${sigHtml(g.cat)} ${esc(g.cat.name)}${sub.tipus==='llista'?'':pctC(g.cat)}${(()=>{if(sub.tipus==='llista')return '';const r=catResult(sub,g.cat,st);return r?` <span class="vchip l${r.lvl}">${esc(catTxt(sub,r))}</span>`:''})()}</div>`:''}
-        ${cols.map(c=>{const an=priv&&sub.anot?.[c.id+'|'+st.id];return `<div class="vrow ${an?.h?'anh':''} ${c.type==='lliure'?'vtxt':''}"><span class="vrn">${esc(c.name)}${g.cat&&sub.tipus!=='llista'&&(EVAL.includes(c.type)||['icones','check','opc'].includes(c.type))&&!compta(c)?' <span class="vnc" title="No entra al càlcul de la nota">⊘ no entra al càlcul</span>':''}</span><span>${valorVista(sub,c,st)}</span></div>${an?.t?`<div class="vran">💬 ${esc(an.t)}</div>`:''}`}).join('')}</div>`}).join('')||(sub.tipus==='llista'&&!sub.comentaris?.[st.id]?'<p class="aj">Cap anotació per a aquest alumne.</p>':'')}
-  if(obs&&sub.comentaris[st.id])h+=`<div class="vabloc" style="border-left:5px solid #999"><div class="vbt">💬 Comentari</div><div style="white-space:pre-wrap">${esc(sub.comentaris[st.id])}</div></div>`;
+        ${cols.map(c=>{const an=priv&&sub.anot?.[c.id+'|'+st.id];return `<div class="vrow ${an?.h?'anh':''} ${c.type==='lliure'?'vtxt':''}"><span class="vrn">${esc(c.name)}${ed&&c.bloq?' <span class="vlock" title="Columna bloquejada">'+CANDAU+'</span>':''}${g.cat&&sub.tipus!=='llista'&&(EVAL.includes(c.type)||['icones','check','opc'].includes(c.type))&&!compta(c)?' <span class="vnc" title="No entra al càlcul de la nota">⊘ no entra al càlcul</span>':''}</span><span>${ed&&c.type==='lliure'&&!c.bloq?`<textarea class="g lliure vedit" rows="1" data-c="${c.id}" data-s="${st.id}" placeholder="Escriu aquí…">\n${esc(getG(sub,c.id,st.id)??'')}</textarea>`:valorVista(sub,c,st)}</span></div>${an?.t?`<div class="vran">${sub.tipus==='llista'?ICV_CHAT:'💬'} ${esc(an.t)}</div>`:''}`}).join('')}</div>`}).join('')||(sub.tipus==='llista'&&!sub.comentaris?.[st.id]?'<p class="aj">Cap anotació per a aquest alumne.</p>':'')}
+  if(obs&&sub.comentaris[st.id])h+=`<div class="vabloc" style="border-left:5px solid #999"><div class="vbt">${sub.tipus==='llista'?ICV_CHAT:'💬'} Comentari</div><div style="white-space:pre-wrap">${esc(sub.comentaris[st.id])}</div></div>`;
   return h+'</div>'}
-function rVistaAlumne(sub){const sts=alumnesAval(sub),esLl=sub.tipus==='llista';if(!sts.length){if(esLl){$('#main').innerHTML='<div class="buit">Aquesta llista encara no té alumnes.</div>';return}VA.on=false;return rResum()}
+function rVistaAlumne(sub){const sts=alumnesAval(sub),esLl=sub.tipus==='llista',ed=esLl&&VA.edit&&!RO();if(!sts.length){if(esLl){$('#main').innerHTML='<div class="buit">Aquesta llista encara no té alumnes.</div>';return}VA.on=false;return rResum()}
   VA.idx=Math.max(0,Math.min(sts.length-1,VA.idx));const st=sts[VA.idx],f=finalDe(sub,st),fc=colFinal(sub),vf=fc?getG(sub,fc.id,st.id):undefined,cl=classeDe(sub,st);
   let h=`<div class="vabar">${esLl?'':'<button class="btn sec" id="vaSurt">← Torna a Avaluació</button><span class="sep"></span>'}
     <button class="btn sec" data-va="-1" ${VA.idx===0?'disabled':''} title="Anterior (↑)">▲</button><b>${VA.idx+1} / ${sts.length}</b><button class="btn sec" data-va="1" ${VA.idx===sts.length-1?'disabled':''} title="Següent (↓)">▼</button>
     <input id="vaCerca" list="vaList" placeholder="Cerca un alumne…" autocomplete="off" style="width:200px"><datalist id="vaList">${sts.map(x=>`<option value="${esc(nomComplet(x))}">`).join('')}</datalist>
     ${esLl?'':'<span class="sep"></span>'}<select id="vaMode" ${esLl?'style="display:none"':''}><option value="resum" ${VA.mode==='resum'?'selected':''}>Resum d'avaluació</option><option value="detall" ${VA.mode==='detall'?'selected':''}>Detall de la llibreta</option></select>
     <label ${esLl?'style="display:none"':''}><input type="checkbox" id="vaObs" ${VA.obs?'checked':''}> Mostra observacions i comentari</label>
-    <button class="btn" id="vaCort" title="Tapa la pantalla (tecla B)">🙈 Cortina</button></div>
-`+fitxaHtml(sub,st,esLl?'detall':VA.mode,esLl||VA.obs,esLl);
+    ${esLl&&!RO()?`<button class="btn ${VA.edit?'':'sec'}" id="vaEdit" title="Edita els camps de text (les columnes bloquejades no es poden editar)">${ICV_EDIT} Edita</button>`:''}<button class="btn" id="vaCort" title="Tapa la pantalla (tecla B)">${esLl?ICV_EYEOFF+' Cortina':'🙈 Cortina'}</button></div>
+`+fitxaHtml(sub,st,esLl?'detall':VA.mode,esLl||VA.obs,esLl,ed);
   h+=`<div class="cortina" id="vaCortina" ${VA.cortina?'':'hidden'}><div>🙈<br>Pantalla tapada<br><small>Prem <b>B</b> o clica per continuar</small></div></div>`;
   $('#main').innerHTML=h;
   const on=(id,ev,fn)=>{const e=$(id);if(e)e[ev]=fn};
-  on('#vaSurt','onclick',()=>{VA.on=false;VA.cortina=false;rResum()});on('#vaMode','onchange',e=>{VA.mode=e.target.value;rVistaAlumne(sub)});
+  $$('#main textarea.vedit').forEach(autoAltura);on('#vaEdit','onclick',()=>{VA.edit=!VA.edit;rVistaAlumne(sub)});on('#vaSurt','onclick',()=>{VA.on=false;VA.cortina=false;rResum()});on('#vaMode','onchange',e=>{VA.mode=e.target.value;rVistaAlumne(sub)});
   on('#vaObs','onchange',e=>{VA.obs=e.target.checked;rVistaAlumne(sub)});on('#vaCort','onclick',()=>{VA.cortina=true;$('#vaCortina').hidden=false});
   on('#vaCortina','onclick',()=>{VA.cortina=false;$('#vaCortina').hidden=true});
   on('#vaCerca','onchange',e=>{const q=norm(e.target.value),i=sts.findIndex(x=>norm(nomComplet(x))===q)??-1;const j=i>=0?i:sts.findIndex(x=>norm(nomComplet(x)).includes(q));if(j>=0){VA.idx=j;rVistaAlumne(sub)}})}
