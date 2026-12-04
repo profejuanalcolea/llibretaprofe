@@ -254,7 +254,8 @@ table.prev{font-size:13px;margin-top:8px}table.prev td,table.prev th{padding:4px
 body.mob header{height:auto;min-height:50px;flex-wrap:wrap;padding:6px 10px;gap:6px}
 body.mob header nav,body.mob header .hsep,body.mob #btnUndo,body.mob #btnRedo,body.mob .tabic,body.mob #btnCalc,body.mob #btnFS,body.mob #btnNovaSub,body.mob #tpill{display:none!important}
 body.mob .logo{display:none}body.mob .hgrp{flex:1 1 150px;min-width:0}body.mob .estat{max-width:120px}body.mob .hgrp select{max-width:none;width:100%}body.mob .sub{margin-left:0}
-body.mob main{padding:10px 10px 30px}body.mob #banOff{top:auto}
+body.mob main{padding:10px 10px 30px}
+body.mob main{overflow-x:clip}body.mob .vrow,body.mob .vabloc,body.mob .vacard,body.mob .mbal{overflow-wrap:anywhere;min-width:0}body.mob #banOff{top:auto}
 .mbcap{display:flex;gap:10px;align-items:center;border-radius:12px;padding:8px 12px;margin-bottom:10px}.mbcap .capic{font-size:28px}
 .mbtabs{display:flex;gap:6px;margin-bottom:10px}.mbtabs button{flex:1;padding:10px;border-radius:9px;border:1px solid var(--linia);background:#fff;font:inherit;font-weight:700}.mbtabs button.on{background:var(--neg);color:#fff;border-color:var(--neg)}
 #mbCerca,.mbsel{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--linia);border-radius:9px;margin-bottom:8px}
@@ -864,8 +865,9 @@ td.etq.etq-multi .etqw{flex-wrap:wrap;white-space:normal}
 <!-- Duplicar -->
 <dialog id="dlgDup">
   <h3>Duplica la llibreta</h3>
-  <p style="margin:0 0 8px;color:var(--suau);font-size:14px">Es copien alumnes, classes, categories, columnes i recursos. <b>No es copien les notes.</b></p>
+  <p style="margin:0 0 8px;color:var(--suau);font-size:14px">Es copien alumnes, classes, categories, columnes i recursos. <b>Per defecte no es copien les notes</b>; marca la casella si les vols.</p>
   <div class="fl"><label class="lb">Nom nou</label><input type="text" id="dNom" style="flex:1"></div>
+  <div class="fl"><label title="Copia les qualificacions de totes les columnes (no els comentaris ni les anotacions de cel·la)"><input type="checkbox" id="dNotes"> Copia també les qualificacions</label></div>
   <div class="fl"><label><input type="checkbox" id="dArx" checked> Arxiva l'original a la categoria</label><input type="text" id="dCat" list="llCats" placeholder="1r trimestre"></div>
   <div class="fl" style="margin-top:14px;justify-content:flex-end">
     <button class="btn sec" id="dCanc">Cancel·la</button><button class="btn" id="dOk">Duplica</button>
@@ -2908,20 +2910,22 @@ async function divCursNou(){const amb=state.subjects.filter(z=>z.archived&&z.stu
 /* ======================= Duplicar ======================= */
 function obreDup(){const sub=cur();omplCats();
   $('#dNom').value=sub.name.replace(/1r trimestre/,'2n trimestre').replace(/2n trimestre(?!.*2n)/,m=>sub.name.includes('1r trimestre')?m:'3r trimestre');
-  if($('#dNom').value===sub.name)$('#dNom').value=sub.name+' (còpia)';
+  if($('#dNom').value===sub.name)$('#dNom').value=sub.name+' (còpia)';$('#dNotes').checked=false;
   $('#dCat').value=(sub.name.match(/[123]r trimestre|[123]n trimestre/)||[''])[0];$('#dlgDup').showModal();$('#dNom').select()}
 $('#dCanc').onclick=()=>$('#dlgDup').close();
 $('#dOk').onclick=()=>{const sub=cur(),nom=$('#dNom').value.trim();if(!nom)return toast('Posa un nom.');
   const mapCat={};const n=JSON.parse(JSON.stringify(sub));n.id=uid();n.name=nom;n.grades={};n.archived=null;n.origen=sub.id;
   n.categories.forEach(c=>{const nid=uid();mapCat[c.id]=nid;c.id=nid});
   const mapCol={};n.columns.forEach(c=>{const nid=uid();mapCol[c.id]=nid;c.id=nid;if(c.cat)c.cat=mapCat[c.cat]||''});
+  n.columns.forEach(c=>{if(Array.isArray(c.srcs)){c.srcs=c.srcs.map(x=>mapCol[x]||x);if(c.svals){const sv={};Object.entries(c.svals).forEach(([k,v])=>sv[mapCol[k]||k]=v);c.svals=sv}}});
+  const ambNotes=$('#dNotes').checked;if(ambNotes)Object.entries(sub.grades).forEach(([cid,v])=>{if(mapCol[cid])n.grades[mapCol[cid]]=JSON.parse(JSON.stringify(v))});
   n.blocs=(n.blocs||[]).map(x=>({t:x.t,id:x.t==='cat'?mapCat[x.id]:mapCol[x.id]})).filter(x=>x.id);n.comentaris={};n.aval={marques:{}};n.anot={};
   n.recursos.forEach(r=>r.id=uid());
   /* la classe dels alumnes sí que es copia */
   const clO=colsClasse(sub),clN=colsClasse(n);clO.forEach((c,i)=>{if(clN[i])n.grades[clN[i].id]={...(sub.grades[c.id]||{})}});
   state.subjects.push(n);
   if($('#dArx').checked)sub.archived={cat:$('#dCat').value.trim(),data:avui()};
-  state.cur=n.id;save();$('#dlgDup').close();tab='llibreta';render();toast('Llibreta duplicada. Les notes de l\'anterior les pots portar amb una columna «D\'una altra llibreta».');if(sub.archived)divEnArxivar([sub])};
+  state.cur=n.id;save();$('#dlgDup').close();tab='llibreta';render();toast(ambNotes?'Llibreta duplicada, amb les qualificacions copiades.':'Llibreta duplicada. Les notes de l\'anterior les pots portar amb una columna «D\'una altra llibreta».');if(sub.archived)divEnArxivar([sub])};
 
 /* ======================= Edició de la taula ======================= */
 const faltaDe=v=>/^(np|f)$/i.test(v)?'F':/^fj$/i.test(v)?'FJ':/^(no\s*ava|nav)$/i.test(v)?'NAV':null;
